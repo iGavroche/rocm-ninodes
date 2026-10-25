@@ -36,6 +36,10 @@ After running:
 **ROCm Ninodes** is a custom node collection tuned for AMD GPUs with ROCm (especially gfx1151). It includes optimized VAE decode, KSampler, checkpoint/diffusion/GGUF/LoRA loaders, LTX2 prompt generation, SamplerCustomAdvanced drop-in, and monitoring nodes to maximize performance on AMD hardware with mature ROCm drivers.
 
 
+## 🚀 What's new in v2.3.31
+
+- **ROCm LLM Chat can now use tools**: pick a toolset (`read`, `read_command`, `read_write`, `full`) and the node runs the model's tool calls itself — read/list/search files, write files, and a persistent shell where `cd` and `export` carry across calls — feeding each result back until the model answers. File tools are confined to `path_root` (default: the ComfyUI directory); the shell runs with your ComfyUI user's permissions, so it is opt-in. Category: **ROCm Ninodes → Generative AI**.
+
 ## 🚀 What's new in v2.3.30
 
 - **ROCm LLM Chat**: chat with a local OpenAI-compatible server (Halogen, llama.cpp, vLLM, Ollama) from a node. The HTTP call is made by the ComfyUI backend, so the `server` field is the backend-side address — a remote UI can point at an LLM on the ComfyUI host or any other machine. Outputs the answer, the model's reasoning text, and a chainable conversation history. No new dependencies. Category: **ROCm Ninodes → Generative AI**.

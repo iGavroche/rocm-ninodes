@@ -106,6 +106,7 @@ comfy.utils.ProgressBar = MockProgressBar
 
 # Need to mock folder_paths for constants import
 folder_paths = types.ModuleType('folder_paths')
+folder_paths.base_path = '/fake'
 folder_paths.get_full_path_or_raise = lambda folder, name: os.path.join('/fake', folder, name)
 folder_paths.get_filename_list = lambda folder: []
 folder_paths.get_folder_paths = lambda folder: ['/fake/' + folder]

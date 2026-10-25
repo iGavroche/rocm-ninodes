@@ -36,6 +36,7 @@ class Handler(BaseHTTPRequestHandler):
     requests = []
     status = 200
     raw_body = None
+    scripted = []
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -45,7 +46,9 @@ class Handler(BaseHTTPRequestHandler):
             "payload": json.loads(body),
             "authorization": self.headers.get("Authorization"),
         })
-        if Handler.raw_body is not None:
+        if Handler.scripted:
+            payload = json.dumps(Handler.scripted.pop(0))
+        elif Handler.raw_body is not None:
             payload = Handler.raw_body
         elif Handler.status != 200:
             payload = json.dumps({"error": {"message": "bad request", "type": "invalid_request_error"}})
@@ -76,6 +79,7 @@ def reset_handler():
     Handler.requests = []
     Handler.status = 200
     Handler.raw_body = None
+    Handler.scripted = []
     yield
 
 
@@ -166,7 +170,10 @@ class TestNodeSchema:
         inp = ROCmLLMChat.INPUT_TYPES()
         assert set(inp["required"]) == {"server", "prompt"}
         assert {"chat_history", "system_prompt", "model", "max_tokens", "temperature",
-                "top_p", "seed", "api_key", "timeout"} <= set(inp["optional"])
+                "top_p", "seed", "api_key", "timeout", "tools", "path_root",
+                "max_tool_steps"} <= set(inp["optional"])
+        assert inp["optional"]["tools"][0] == ["none", "read", "read_command",
+                                               "read_write", "full"]
 
 
 class TestChat:
@@ -215,3 +222,84 @@ class TestChat:
         assert response == ""
         assert thinking == "thinking"
         assert history[-1] == {"role": "assistant", "content": ""}
+
+
+def tool_call_message(name, arguments, call_id="call_1"):
+    return {"role": "assistant", "content": None, "tool_calls": [{
+        "id": call_id, "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)}}]}
+
+
+def completion(message, finish_reason="stop"):
+    return {"model": "m", "choices": [{"index": 0, "finish_reason": finish_reason,
+                                       "message": message}]}
+
+
+class TestAgentLoop:
+    def test_tools_none_keeps_single_request(self, server):
+        ROCmLLMChat().chat(server, "hello", tools="none")
+        assert len(Handler.requests) == 1
+        assert "tools" not in Handler.requests[0]["payload"]
+        assert Handler.requests[0]["payload"]["messages"][0]["role"] == "user"
+
+    def test_tool_call_is_executed_and_fed_back(self, server, tmp_path):
+        (tmp_path / "a.txt").write_text("first\nsecond\n")
+        Handler.scripted = [
+            completion(tool_call_message("read_file", {"path": "a.txt"}), "tool_calls"),
+            completion({"role": "assistant", "content": "two lines"}),
+        ]
+        response, _, history = ROCmLLMChat().chat(
+            server, "read a.txt", tools="read", path_root=str(tmp_path))
+        assert response == "two lines"
+        assert len(Handler.requests) == 2
+        assert Handler.requests[0]["payload"]["tools"][0]["function"]["name"] == "read_file"
+        second = Handler.requests[1]["payload"]["messages"]
+        assert [m["role"] for m in second] == ["system", "user", "assistant", "tool"]
+        assert second[1] == {"role": "user", "content": "read a.txt"}
+        assert second[2]["tool_calls"][0]["function"]["name"] == "read_file"
+        assert second[3]["tool_call_id"] == "call_1"
+        assert "second" in second[3]["content"]
+        assert history[-1] == {"role": "assistant", "content": "two lines"}
+
+    def test_disabled_tool_error_is_returned_to_model(self, server, tmp_path):
+        Handler.scripted = [
+            completion(tool_call_message("run_command", {"command": "id"}), "tool_calls"),
+            completion({"role": "assistant", "content": "blocked"}),
+        ]
+        response, _, _ = ROCmLLMChat().chat(server, "whoami", tools="read",
+                                            path_root=str(tmp_path))
+        assert response == "blocked"
+        assert "not enabled" in Handler.requests[1]["payload"]["messages"][3]["content"]
+
+    def test_loop_stops_at_max_tool_steps(self, server, tmp_path):
+        Handler.scripted = [completion(tool_call_message("list_dir", {}), "tool_calls")]
+        response, _, _ = ROCmLLMChat().chat(server, "ls", tools="read",
+                                            path_root=str(tmp_path), max_tool_steps=1)
+        assert response == ""
+        assert len(Handler.requests) == 1
+
+    def test_agent_system_prompt_describes_root_and_tools(self, server, tmp_path):
+        Handler.scripted = [completion({"role": "assistant", "content": "ok"})]
+        ROCmLLMChat().chat(server, "ls", tools="full", path_root=str(tmp_path))
+        system = Handler.requests[0]["payload"]["messages"][0]
+        assert system["role"] == "system"
+        assert str(tmp_path) in system["content"]
+        assert "run_command" in system["content"]
+
+    def test_explicit_system_prompt_replaces_agent_prompt(self, server, tmp_path):
+        Handler.scripted = [completion({"role": "assistant", "content": "ok"})]
+        ROCmLLMChat().chat(server, "ls", tools="full", path_root=str(tmp_path),
+                           system_prompt="custom")
+        assert Handler.requests[0]["payload"]["messages"][0] == {
+            "role": "system", "content": "custom"}
+
+    def test_thinking_is_accumulated_across_steps(self, server, tmp_path):
+        first = tool_call_message("list_dir", {})
+        first["reasoning_content"] = "need a listing"
+        Handler.scripted = [
+            completion(first, "tool_calls"),
+            completion({"role": "assistant", "content": "done",
+                        "reasoning_content": "listing read"}),
+        ]
+        _, thinking, _ = ROCmLLMChat().chat(server, "ls", tools="read", path_root=str(tmp_path))
+        assert thinking == "need a listing\n\nlisting read"
