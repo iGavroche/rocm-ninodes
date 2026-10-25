@@ -36,6 +36,10 @@ After running:
 **ROCm Ninodes** is a custom node collection tuned for AMD GPUs with ROCm (especially gfx1151). It includes optimized VAE decode, KSampler, checkpoint/diffusion/GGUF/LoRA loaders, LTX2 prompt generation, SamplerCustomAdvanced drop-in, and monitoring nodes to maximize performance on AMD hardware with mature ROCm drivers.
 
 
+## 🚀 What's new in v2.3.30
+
+- **ROCm LLM Chat**: chat with a local OpenAI-compatible server (Halogen, llama.cpp, vLLM, Ollama) from a node. The HTTP call is made by the ComfyUI backend, so the `server` field is the backend-side address — a remote UI can point at an LLM on the ComfyUI host or any other machine. Outputs the answer, the model's reasoning text, and a chainable conversation history. No new dependencies. Category: **ROCm Ninodes → Generative AI**.
+
 ## 🚀 What's new in v2.3.29
 
 - **Seed-VC singing no longer buzzes on consonants**: the f0 gap bridge was giving a pitch to most consonants and breaths between notes, so the converted vocal sang them as a voiced buzz. Only tonal tracker dropouts inside notes are bridged now.

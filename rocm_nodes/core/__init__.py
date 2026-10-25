@@ -26,6 +26,7 @@ from .unet_loader import ROCmDiffusionLoader
 from .lora import ROCmLoRALoader
 from .monitors import ROCmFluxBenchmark, ROCmMemoryOptimizer
 from .textgen_ltx2 import ROCmTextGenerateLTX2Prompt
+from .llm_chat import ROCmLLMChat
 try:
     from .h3_easycache import ROCmH3EasyCache
     _HAS_H3_EASYCACHE = True
@@ -51,6 +52,7 @@ __all__ = [
     'ROCmFluxBenchmark',
     'ROCmMemoryOptimizer',
     'ROCmTextGenerateLTX2Prompt',
+    'ROCmLLMChat',
 ]
 
 if _HAS_H3_EASYCACHE:

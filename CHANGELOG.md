@@ -2,6 +2,11 @@
 
 
 
+## [2.3.30] - 2026-10-25
+
+### Added
+- **`ROCmLLMChat`**: chat with a local OpenAI-compatible LLM server (Halogen flash-server, llama.cpp server, vLLM, Ollama `/v1`) over `POST <server>/chat/completions`. The request is issued by the ComfyUI backend process, so the `server` field is resolved on the machine running ComfyUI and not in the browser — a remote UI user can therefore reach an LLM that is local to the backend, or any other host reachable from it. Inputs: `server` (default `http://127.0.0.1:8731/v1`, overridable with `ROCM_LLM_SERVER`), `prompt`, and optional `chat_history`, `system_prompt`, `model`, `max_tokens`, `temperature`, `top_p`, `seed`, `api_key` (bearer, or `ROCM_LLM_API_KEY`), `timeout`. Outputs `response`, `thinking` (`reasoning_content`, for reasoning models such as Halogen Flash) and `chat_history` for multi-turn chaining. Stdlib `urllib` only, no new dependency. Category: ROCm Ninodes/Generative AI.
+
 ## [2.3.29] - 2026-10-19
 
 ### Fixed

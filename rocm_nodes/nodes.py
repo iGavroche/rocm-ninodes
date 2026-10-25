@@ -40,6 +40,7 @@ from .core.monitors import (
     ROCmMemoryOptimizer,
 )
 from .core.textgen_ltx2 import ROCmTextGenerateLTX2Prompt
+from .core.llm_chat import ROCmLLMChat
 try:
     from .core.h3_easycache import ROCmH3EasyCache
     _HAS_H3_EASYCACHE = True
@@ -97,6 +98,7 @@ NODE_CLASS_MAPPINGS = {
     "ROCmMemoryOptimizer": ROCmMemoryOptimizer,
     "ROCmLoRALoader": ROCmLoRALoader,
     "ROCmTextGenerateLTX2Prompt": ROCmTextGenerateLTX2Prompt,
+    "ROCmLLMChat": ROCmLLMChat,
     **({"ROCmH3EasyCache": ROCmH3EasyCache} if _HAS_H3_EASYCACHE else {}),
     **({"ROCmSeedVoiceConversion": ROCmSeedVoiceConversion} if _HAS_SEEDVC else {}),
 
@@ -121,6 +123,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ROCmMemoryOptimizer": "ROCm Memory Optimizer",
     "ROCmLoRALoader": "ROCm LoRA Loader",
     "ROCmTextGenerateLTX2Prompt": "ROCm Text Generate LTX2 Prompt",
+    "ROCmLLMChat": "ROCm LLM Chat",
     **({"ROCmH3EasyCache": "ROCm H3 EasyCache"} if _HAS_H3_EASYCACHE else {}),
     **({"ROCmSeedVoiceConversion": "ROCm Seed Voice Conversion"} if _HAS_SEEDVC else {}),
 }
