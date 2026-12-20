@@ -30,6 +30,14 @@
       "verbose": {
         "name": "verbose",
         "tooltip": "每次运行后在节点上额外显示耗时和诊断信息，并在日志里记录每个决定。"
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "veda：仅使用 Veda（默认行为）。auto：打包 token 低于 sol_below_tokens 时使用核心 Sol-Attn，超过时使用 Veda。sol：仅使用核心 Sol-Attn 预设（不需要打分器）。"
+      },
+      "sol_below_tokens": {
+        "name": "sol_below_tokens",
+        "tooltip": "auto 模式：打包 token 总数低于该值时运行核心 Sol-Attn，而不是 Veda。设为 0 可禁用 Sol 路径（始终使用 Veda）。"
       }
     },
     "outputs": {

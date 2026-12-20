@@ -1,4 +1,4 @@
-# ROCm Ninodes: ROCm-Optimized Nodes for ComfyUI (v2.3.22)
+# ROCm Ninodes: ROCm-Optimized Nodes for ComfyUI (v2.3.32)
 
 **ROCm Ninodes** provides ComfyUI nodes tuned for AMD GPUs with ROCm (e.g. gfx1151 / Strix Halo): VAE decode, KSampler, checkpoint/diffusion/GGUF/LoRA loaders, **LTX2 prompt generation**, **SamplerCustomAdvanced drop-in**, **Veda sparse attention for MiniMax H3**, **Seed-VC voice conversion**, and performance/memory monitoring. Install via ComfyUI Manager, `comfy node install rocm-ninodes`, or clone into `custom_nodes`.
 
@@ -29,12 +29,19 @@ After running:
 
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-2.3.11-blue.svg)](https://github.com/iGavroche/rocm-ninodes/releases)
+[![Version](https://img.shields.io/badge/version-2.3.32-blue.svg)](https://github.com/iGavroche/rocm-ninodes/releases)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![ComfyUI](https://img.shields.io/badge/ComfyUI-Compatible-green.svg)](https://github.com/comfyanonymous/ComfyUI)
 
 **ROCm Ninodes** is a custom node collection tuned for AMD GPUs with ROCm (especially gfx1151). It includes optimized VAE decode, KSampler, checkpoint/diffusion/GGUF/LoRA loaders, LTX2 prompt generation, SamplerCustomAdvanced drop-in, and monitoring nodes to maximize performance on AMD hardware with mature ROCm drivers.
 
+
+## 🚀 What's new in v2.3.32
+
+- **Per-call attention selection on the KSamplers**: `ROCmKSampler` and `ROCmKSamplerAdvanced` (including the legacy `ROCMOptimizedKSampler` aliases) now accept `attention_backend` (`auto` / `pytorch` / `comfy_kitchen_int8` / `flash`). The override is isolated on a cloned `ModelPatcher`, so the shared model and other nodes are untouched.
+- **MiniMax-H3 helpers**: `ROCmH3RefCanvas` sizes reference frames down to the generation canvas or the official 768p canvas; `ROCmH3VAEDecodeTune` compares native VAE tile/overlap plans with timing; `ROCmH3SparseAttention` exposes the core Sol-Attn preset with H3 conditioning sinks.
+- **`VedaSparseAttention` modes**: advanced `mode` adds `auto` (core Sol-Attn below `sol_below_tokens`, Veda above it) and `sol` (core preset only), while `veda` remains the default.
+- **Fixed int8 text-encoder embedding under DynamicVRAM**: when a cast has already dequantized the table, the gather falls back to `F.embedding` instead of failing in `dequantize_int8_embedding`.
 
 ## 🚀 What's new in v2.3.31
 
@@ -414,12 +421,13 @@ Our optimization approach focuses on three key areas:
 
 ### ROCMOptimizedKSampler
 - **Stock behavior** with ROCm-safe toggles
+- **attention_backend**: auto|pytorch|comfy_kitchen_int8|flash (per-sampling-call dense attention override; same as ROCmSamplerCustomAdvanced)
 - **optimize_for_video**: reduces host-device sync overhead on multi-frame latents
 - **compatibility_mode**: revert to pure stock quickly
 
 ### ROCMOptimizedKSamplerAdvanced
 - 1:1 with ComfyUI KSampler (Advanced)
-- Same ROCm toggles as the basic sampler (video, compatibility)
+- Same ROCm toggles as the basic sampler (video, compatibility, attention_backend)
 
 ### ROCMSamplerCustomAdvanced
 - Drop-in replacement for ComfyUI's V3 SamplerCustomAdvanced (same noise/guider/sampler/sigmas/latent_image interface)

@@ -1,6 +1,16 @@
 # Changelog
 
+## [2.3.32] - 2026-12-20
 
+### Added
+- **`ROCmKSampler` / `ROCmKSamplerAdvanced` `attention_backend` input**: the legacy `ROCMOptimizedKSampler` aliases now expose the same per-call dense attention selector as `ROCmSamplerCustomAdvanced` (`auto` / `pytorch` / `comfy_kitchen_int8` / `flash`). A non-`auto` choice is installed on a cloned `ModelPatcher`, so the shared model stays untouched and sparse-attention overrides still chain on top. On gfx1151, `comfy_kitchen_int8` is the measured win for long self-attention (4k–32k tokens), while `auto` keeps ComfyUI's PyTorch/AOTriton attention with its gfx1151 L2-aware contiguous KV path for short cross-attention. Existing workflows keep the `auto` default.
+- **`ROCmH3VAEDecodeTune`**: MiniMax-H3 VAE decode with adjustable native tile size / minimum overlap and a timing + tile-plan report (adapted from Berang's H3-VAE-TileTune). Helps compare seam quality and speed on the same latent; the H3 default is 256/64.
+- **`VedaSparseAttention` merged mode**: new advanced `mode` input (`veda` default, `auto`, `sol`) and `sol_below_tokens` (default 20000). `auto` runs the core Sol-Attn producer below the token budget and Veda above it, with blocks 0/1 dense in both paths; both keep the packed text/audio/reference sinks exact. `sol` runs the core preset only. The default `veda` preserves every existing workflow. On the 480x864/124-frame 10Eros+PDMD stack, auto's 4-step sampler was 151.9 s vs 174.8 s for Veda 90%; at 244 frames it switches to Veda (1-step 105.2 s).
+- **`ROCmH3SparseAttention`**: flat MiniMax-H3 preset over ComfyUI's core Sol-Attn block-sparse implementation (`exact_kv_and_rows` sinks, `dense_blocks=0,1`, `tau=1.3`). Wraps the core `apply_block_sparse_attention`; no core changes. At 480x864/124 frames it is faster and cleaner than Veda 90% (163 s vs 175 s for 4 steps on gfx1151), while Veda remains the better choice for 244+ frame or 768p reference-heavy renders.
+- **`ROCmH3RefCanvas`**: sizes MiniMax-H3 reference video frames to the generation's pixel area (`match`, aspect-preserving, down-only) or to the reference pipeline's fixed 768p canvas (`official`). Reference tokens ride through every sampling step, so `match` is much cheaper at low output resolutions (a 1024x768 reference for an 832x480 render drops to 736x544, ~1.96x fewer reference tokens).
+
+### Fixed
+- **MiniMax-H3 int8 text encoder crashed under DynamicVRAM**: `Qwen3VL`'s visual position-embedding table can arrive already dequantized to bf16 while the module still reports `int8_tensorwise`, so the int8 gather failed with `No backend can handle 'dequantize_int8_embedding': q: dtype torch.bfloat16 not in {torch.int8}`. `rocm_nodes/utils/comfy_compat.py` now installs a process-wide guard on `comfy_kitchen`'s `TensorWiseINT8Layout.dequantize_embedding`: real int8 rows keep the pinned int8 gather, while already-dequantized rows use `torch.nn.functional.embedding` (scale and ConvRot are already baked in). The shim is applied at node load time, is idempotent, and no-ops when the layout is absent. This replaces the manual `comfy/ops.py` patch, which every ComfyUI update overwrote. Upstream: Comfy-Org/ComfyUI#15545.
 
 ## [2.3.31] - 2026-10-25
 

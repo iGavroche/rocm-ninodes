@@ -28,6 +28,8 @@ Installs learned block-sparse attention for MiniMax-H3. A small trained predicto
 | `full_attention_layers` | STRING (advanced) | `""` | 0-based indices and ranges, e.g. `0, 1, 47-49` | DiT blocks that keep full attention. Empty = all sparse. Indices ≥ the model's block count raise, naming the valid `0..N-1` range. Separators: ASCII/full-width commas, semicolons, spaces; dashes `- ~ – —`. |
 | `full_attention_steps` | STRING (advanced) | `""` | same grammar | 0-based sampling steps that keep full attention (e.g. `0` for the first step). Empty = all sparse. |
 | `verbose` | BOOLEAN (advanced) | `False` | — | Timing and diagnostics on the node, per-backend availability list, predictor description, and which attention forward the sparse layers use. |
+| `mode` | combo (advanced) | `veda` | `veda`, `auto`, `sol` | `veda`: Veda only (previous behavior). `auto`: core Sol-Attn below `sol_below_tokens` packed tokens, Veda above it, with blocks `0,1` dense in both paths. `sol`: core Sol-Attn preset only (no predictor needed), keeping `exact_kv_and_rows` sinks. |
+| `sol_below_tokens` | INT (advanced) | `20000` | 0 … 1<<20, step 512 | `auto` mode: packed-token budget below which core Sol-Attn runs instead of Veda. `0` disables the Sol path so Veda always runs. |
 
 Hidden input: `io.Hidden.unique_id` — used to route status text back to this node.
 
@@ -53,7 +55,9 @@ ROCmDiffusionLoader / checkpoint MODEL -> LoRA loaders -> VedaSparseAttention
   -> BasicGuider -> ROCmSamplerCustomAdvanced -> ROCmVAEDecode
 ```
 
-For MiniMax H3 audio-video, `ROCmH3EasyCache` also sits on the MODEL wire; the shipped templates are `comfyui_workflows/Veda MiniMax H3 T2VA (text to audio-video).json` and `... R2VA (reference to audio-video).json`.
+For MiniMax H3 audio-video, `ROCmH3EasyCache` also sits on the MODEL wire; the shipped templates are `comfyui_workflows/Veda MiniMax H3 T2VA (text to audio-video).json` and `... R2VA (reference to audio-video).json`. Both templates keep the default `mode=veda` (`mode` and `sol_below_tokens` are stored as the final widget values).
+
+With `mode=auto`, the node patches the model with two dispatch paths: below `sol_below_tokens` packed tokens it installs ComfyUI's core `h3_sparse_attention` Sol preset per block, and above the budget the Veda predictor/kernel runs as usual. On the 480x864/124-frame H3 stack, `auto` measured 151.9 s for a 4-step sample vs 174.8 s for Veda 90%; at 244 frames it switches back to Veda (1-step 105.2 s). `mode=sol` skips predictor loading entirely and applies the core preset directly.
 
 ## Troubleshooting
 

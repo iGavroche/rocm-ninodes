@@ -42,21 +42,22 @@ from ..utils.architecture import (
 ATTENTION_BACKENDS = ["auto", "pytorch", "comfy_kitchen_int8", "flash"]
 
 
-def apply_attention_backend(guider, attention_backend):
+def apply_attention_backend(target, attention_backend):
     """Select the dense attention implementation for one sampling call.
 
-    Writes through a clone of the guider's model options so the shared
-    ModelPatcher options stay untouched. Nodes that install their own override
-    and re-install it every step (block-sparse attention) end up on top of this
-    one and chain down to it as their dense backend.
+    Works on a ModelPatcher or a guider. Writes through a clone of the
+    target's model options so the shared options stay untouched. Nodes that
+    install their own override and re-install it every step (block-sparse
+    attention) end up on top of this one and chain down to it as their dense
+    backend.
     """
     attention_function = comfy.ldm.modules.attention.get_attention_function(attention_backend, None)
     if attention_function is None:
         logging.warning("Attention backend '%s' is unavailable; using PyTorch attention.", attention_backend)
         attention_function = comfy.ldm.modules.attention.get_attention_function("pytorch")
 
-    guider.model_options = comfy.model_patcher.create_model_options_clone(guider.model_options)
-    transformer_options = guider.model_options.setdefault("transformer_options", {})
+    target.model_options = comfy.model_patcher.create_model_options_clone(target.model_options)
+    transformer_options = target.model_options.setdefault("transformer_options", {})
 
     def attention_override(func, *args, **kwargs):
         return attention_function(*args, **kwargs)
@@ -118,7 +119,11 @@ class ROCmKSampler:
             },
             "optional": {
                 "optimize_for_video": ("BOOLEAN", {"default": False, "tooltip": "Disable previews/progress for multi-frame latents"}),
-                "compatibility_mode": ("BOOLEAN", {"default": False, "tooltip": "Force pure stock behavior"})
+                "compatibility_mode": ("BOOLEAN", {"default": False, "tooltip": "Force pure stock behavior"}),
+                "attention_backend": (ATTENTION_BACKENDS, {
+                    "default": "auto",
+                    "tooltip": "Dense attention implementation for this sampling call. 'auto' keeps the ComfyUI default. comfy_kitchen_int8 is faster on long self-attention (4k+ tokens) on gfx1151 but slower on short cross-attention; unavailable backends fall back to PyTorch attention."
+                })
             }
         }
 
@@ -129,10 +134,15 @@ class ROCmKSampler:
     DESCRIPTION = "KSampler with auto-detected architecture and model optimizations"
 
     def sample(self, model, seed, steps, cfg, sampler_name, scheduler, positive, negative,
-               latent_image, denoise=1.0, optimize_for_video=False, compatibility_mode=False):
+               latent_image, denoise=1.0, optimize_for_video=False, compatibility_mode=False,
+               attention_backend="auto"):
         # ── Auto-detect architecture and model type ──────────────────────────
         arch_info = detect_architecture()
         model_info = detect_model_sampling_type(model)
+
+        if attention_backend != "auto":
+            model = model.clone()
+            apply_attention_backend(model, attention_backend)
 
         if not compatibility_mode:
             apply_rocm_backend_settings(arch_info)
@@ -258,7 +268,11 @@ class ROCmKSamplerAdvanced:
                      },
                 "optional": {
                     "optimize_for_video": ("BOOLEAN", {"default": False, "tooltip": "Disable previews/progress for multi-frame latents"}),
-                    "compatibility_mode": ("BOOLEAN", {"default": False, "tooltip": "Force pure stock behavior"})
+                    "compatibility_mode": ("BOOLEAN", {"default": False, "tooltip": "Force pure stock behavior"}),
+                    "attention_backend": (ATTENTION_BACKENDS, {
+                        "default": "auto",
+                        "tooltip": "Dense attention implementation for this sampling call. 'auto' keeps the ComfyUI default. comfy_kitchen_int8 is faster on long self-attention (4k+ tokens) on gfx1151 but slower on short cross-attention; unavailable backends fall back to PyTorch attention."
+                    })
                 }
                 }
 
@@ -267,9 +281,13 @@ class ROCmKSamplerAdvanced:
     CATEGORY = "ROCm Ninodes/Sampling"
     DESCRIPTION = "Advanced KSampler with step control (stock ComfyUI implementation)"
 
-    def sample(self, model, add_noise, noise_seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, start_at_step, end_at_step, return_with_leftover_noise, denoise=1.0, optimize_for_video=False, compatibility_mode=False):
+    def sample(self, model, add_noise, noise_seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, start_at_step, end_at_step, return_with_leftover_noise, denoise=1.0, optimize_for_video=False, compatibility_mode=False, attention_backend="auto"):
         arch_info = detect_architecture()
         model_info = detect_model_sampling_type(model)
+
+        if attention_backend != "auto":
+            model = model.clone()
+            apply_attention_backend(model, attention_backend)
 
         if not compatibility_mode:
             apply_rocm_backend_settings(arch_info)

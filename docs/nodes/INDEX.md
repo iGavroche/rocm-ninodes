@@ -15,8 +15,8 @@ All nodes shipped by ROCm Ninodes (`rocm_nodes/nodes.py` `NODE_CLASS_MAPPINGS` p
 
 | Class | Display name | Category | Purpose | Doc |
 |---|---|---|---|---|
-| `ROCmKSampler` | ROCm KSampler | ROCm Ninodes/Sampling | Stock KSampler plus ROCm backend tuning, high-memory cleanup and timed progress. | [ROCmKSampler.md](ROCmKSampler.md) |
-| `ROCmKSamplerAdvanced` | ROCm KSampler Advanced | ROCm Ninodes/Sampling | Stock KSampler (Advanced) with step ranges, plus the same ROCm layer. | [ROCmKSamplerAdvanced.md](ROCmKSamplerAdvanced.md) |
+| `ROCmKSampler` | ROCm KSampler | ROCm Ninodes/Sampling | Stock KSampler plus ROCm backend tuning, `attention_backend` override, high-memory cleanup and timed progress. | [ROCmKSampler.md](ROCmKSampler.md) |
+| `ROCmKSamplerAdvanced` | ROCm KSampler Advanced | ROCm Ninodes/Sampling | Stock KSampler (Advanced) with step ranges, plus the same ROCm layer and `attention_backend` override. | [ROCmKSamplerAdvanced.md](ROCmKSamplerAdvanced.md) |
 | `ROCmSamplerCustomAdvanced` | ROCmSamplerCustomAdvanced | ROCm Ninodes/Sampling | Drop-in `SamplerCustomAdvanced` with memory management, VRAM precheck, `attention_backend` override and `x0` output. | [ROCmSamplerCustomAdvanced.md](ROCmSamplerCustomAdvanced.md) |
 | `ROCmSamplerPerformanceMonitor` | ROCm Sampler Performance Monitor | ROCm Ninodes/Sampling | Reports model type, latent format and architecture; recommends samplers/schedulers. No measurement. | [ROCmSamplerPerformanceMonitor.md](ROCmSamplerPerformanceMonitor.md) |
 
@@ -52,8 +52,11 @@ All nodes shipped by ROCm Ninodes (`rocm_nodes/nodes.py` `NODE_CLASS_MAPPINGS` p
 
 | Class | Display name | Category | Purpose | Doc |
 |---|---|---|---|---|
-| `VedaSparseAttention` | Veda Sparse Attention (MiniMax H3) | ROCm Ninodes/Optimization | Learned block-sparse attention for MiniMax-H3 via a predictor bundle and a Triton INT8 kernel. | [VedaSparseAttention.md](VedaSparseAttention.md) |
+| `VedaSparseAttention` | Veda Sparse Attention (MiniMax H3) | ROCm Ninodes/Optimization | Learned block-sparse attention for MiniMax-H3 via a predictor bundle and a Triton INT8 kernel, with `veda` / `auto` / `sol` modes. | [VedaSparseAttention.md](VedaSparseAttention.md) |
 | `ROCmH3EasyCache` | ROCm H3 EasyCache | ROCm Ninodes/Optimization | Core EasyCache pre-tuned for 4-step MiniMax H3 (threshold 0.2, 15-95% range). | [ROCmH3EasyCache.md](ROCmH3EasyCache.md) |
+| `ROCmH3RefCanvas` | ROCm H3 Reference Canvas | ROCm Ninodes/Optimization | Scales MiniMax-H3 reference frames to the target canvas (`match`) or official 768p canvas (`official`), down only. | [ROCmH3RefCanvas.md](ROCmH3RefCanvas.md) |
+| `ROCmH3VAEDecodeTune` | ROCm H3 VAE Decode (tile tune) | ROCm Ninodes/Optimization | H3 VAE decode with adjustable native `tile_size` / `tile_overlap_min`, timing and tile-plan report. | [ROCmH3VAEDecodeTune.md](ROCmH3VAEDecodeTune.md) |
+| `ROCmH3SparseAttention` | ROCm H3 Sparse Attention | ROCm Ninodes/Optimization | MiniMax-H3 Sol-Attn block-sparse preset with exact text/audio/reference sinks. | [ROCmH3SparseAttention.md](ROCmH3SparseAttention.md) |
 
 ## Legacy class names
 

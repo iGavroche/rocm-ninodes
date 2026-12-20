@@ -28,6 +28,10 @@ from .debug import (
     capture_memory_usage,
     log_debug,
 )
+from .comfy_compat import (
+    gather_embedding_rows,
+    patch_int8_embedding_fallback,
+)
 
 __all__ = [
     # Memory utilities
@@ -47,5 +51,8 @@ __all__ = [
     'capture_timing',
     'capture_memory_usage',
     'log_debug',
+    # ComfyUI compatibility
+    'gather_embedding_rows',
+    'patch_int8_embedding_fallback',
 ]
 

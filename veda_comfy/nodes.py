@@ -20,6 +20,7 @@ from comfy_api.latest import ComfyExtension, io
 
 from . import backends
 from . import comfy_patch
+from . import h3_hybrid
 from . import hardware
 from . import predictors
 from . import settings as veda_settings
@@ -184,6 +185,17 @@ class VedaSparseAttention(io.ComfyNode):
                     'verbose', default=False, advanced=True,
                     tooltip='Also show timing and diagnostics on the node '
                             'after each run, and log every decision.'),
+                io.Combo.Input(
+                    'mode', options=['veda', 'auto', 'sol'], default='veda',
+                    advanced=True, optional=True,
+                    tooltip='veda: Veda only (previous behavior). auto: core Sol-Attn '
+                            'below sol_below_tokens, Veda above it. sol: core Sol-Attn '
+                            'preset only (no predictor needed).'),
+                io.Int.Input(
+                    'sol_below_tokens', default=20000, min=0, max=1 << 20, step=512,
+                    advanced=True, optional=True,
+                    tooltip='auto mode: total packed tokens below which core Sol-Attn runs '
+                            'instead of Veda. 0 disables the Sol path (Veda always).'),
             ],
             outputs=[io.Model.Output(
                 display_name='model',
@@ -196,10 +208,21 @@ class VedaSparseAttention(io.ComfyNode):
                 generated_sparsity=veda_settings.DEFAULT_BUDGET,
                 reference_sparsity=veda_settings.DEFAULT_BUDGET,
                 full_attention_layers='',
-                full_attention_steps='', verbose=False) -> io.NodeOutput:
+                full_attention_steps='', verbose=False, mode='veda',
+                sol_below_tokens=20000) -> io.NodeOutput:
         hidden = getattr(cls, 'hidden', None)
         node_id = getattr(hidden, 'unique_id', None)
         status = veda_status.NodeStatus(node_id)
+        if mode not in ('veda', 'auto', 'sol'):
+            raise ValueError(f"mode must be veda, auto or sol (got {mode!r})")
+        if mode == 'sol':
+            from comfy_extras.nodes_sparse_attention import apply_block_sparse_attention
+            patched = apply_block_sparse_attention(
+                model, tau=1.3, topk_ratio=0.0, vsa=False, spark_attn=False,
+                start_percent=0.0, end_percent=1.0, min_tokens=12288,
+                dense_blocks=[0, 1], sink_conditioning='exact_kv_and_rows',
+                extra_tokens=256, verbose=False)
+            return io.NodeOutput(patched)
         try:
             bundle = _bundle(_predictor_path(predictor))
         except veda_bundle.BundleError as error:
@@ -208,13 +231,16 @@ class VedaSparseAttention(io.ComfyNode):
                 f'{predictor} 不是可用的 Veda 打分器（原因见上）。'
                 f'models/{FOLDER} 里只放 Veda 打分器文件。')) from error
         num_layers, _, _ = _check_model(model, bundle)
+        dense_layers = veda_settings.parse_index_list(
+            full_attention_layers, 'full_attention_layers')
+        if mode == 'auto':
+            dense_layers = dense_layers | {0, 1}
         settings = veda_settings.VedaSettings(
             generated=veda_settings.parse_sparsity(
                 generated_sparsity, 'generated_sparsity', bundle.generated),
             reference=veda_settings.parse_sparsity(
                 reference_sparsity, 'reference_sparsity', bundle.reference),
-            dense_layers=veda_settings.parse_index_list(
-                full_attention_layers, 'full_attention_layers'),
+            dense_layers=dense_layers,
             dense_steps=veda_settings.parse_index_list(
                 full_attention_steps, 'full_attention_steps'),
             verbose=verbose)
@@ -227,13 +253,17 @@ class VedaSparseAttention(io.ComfyNode):
                 f'full_attention_layers：这个模型的 block 是 '
                 f'0-{num_layers - 1}，{missing} 不存在。'))
         patched, patch = comfy_patch.apply(model, bundle, settings, node_id)
+        if mode == 'auto':
+            h3_hybrid.install(patched, sol_below_tokens, verbose=verbose)
+            patch.hybrid_below = sol_below_tokens
         device = comfy.model_management.get_torch_device()
         info = hardware.describe(device)
         probe = backends.probe(device)
         usable = [display for _, display, error in probe if error is None]
         lines = [f'Veda ready · {usable[0] if usable else "full attention"}'
                  f' · {info.short_name}',
-                 f'Sparsity: {settings.describe()}']
+                 f'Sparsity: {settings.describe()}',
+                 f'Mode: {mode}' + (f' · Sol below {sol_below_tokens} tokens' if mode == 'auto' else '')]
         full = settings.describe_full_attention()
         if full:
             lines.append(f'Full attention: {full}')

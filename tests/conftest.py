@@ -17,6 +17,7 @@ sys.path.insert(0, '/home/nino/ComfyUI')
 import types
 comfy = types.ModuleType('comfy')
 comfy.model_management = types.ModuleType('comfy.model_management')
+comfy.memory_management = types.ModuleType('comfy.memory_management')
 comfy.utils = types.ModuleType('comfy.utils')
 comfy.sd = types.ModuleType('comfy.sd')
 comfy.samplers = types.ModuleType('comfy.samplers')
@@ -59,6 +60,7 @@ comfy.ldm.lightricks.vae.causal_video_autoencoder.VideoVAE = MockVideoVAE
 sys.modules['comfy'] = comfy
 sys.modules['comfy.audio'] = comfy.audio
 sys.modules['comfy.model_management'] = comfy.model_management
+sys.modules['comfy.memory_management'] = comfy.memory_management
 sys.modules['comfy.utils'] = comfy.utils
 sys.modules['comfy.sd'] = comfy.sd
 sys.modules['comfy.samplers'] = comfy.samplers

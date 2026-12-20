@@ -28,6 +28,7 @@ def _install_comfy_sample_mocks(monkeypatch, captured):
                start_step=0, last_step=None, force_full_denoise=True,
                disable_noise=False):
         captured.update({
+            'model': model,
             'noise': noise,
             'steps': steps,
             'cfg': cfg,
@@ -280,3 +281,109 @@ class TestDownscaleRatioForwarding:
                                   return_with_leftover_noise="disable", denoise=1.0)
         assert captured['downscale_ratio_spacial'] == 8
         assert 'downscale_ratio_spacial' not in out
+
+
+class TestSamplerAttentionBackend:
+    """attention_backend selects a dense attention implementation for one sampling call
+    without mutating the shared ModelPatcher (same contract as ROCmSamplerCustomAdvanced)."""
+
+    @staticmethod
+    def _make_model():
+        base = _make_model()
+        model = types.SimpleNamespace(
+            model=base.model,
+            model_dtype=base.model_dtype,
+            load_device=base.load_device,
+            model_options={"transformer_options": {"existing": 1}},
+        )
+
+        def clone():
+            return types.SimpleNamespace(
+                model=model.model,
+                model_dtype=model.model_dtype,
+                load_device=model.load_device,
+                model_options={
+                    "transformer_options": dict(model.model_options["transformer_options"])
+                },
+            )
+
+        model.clone = clone
+        return model
+
+    def _run(self, monkeypatch, sample_conditioning, node_cls, attention_backend):
+        import comfy
+        import latent_preview
+        import rocm_nodes.core.sampler as sampler_module
+
+        comfy.utils.PROGRESS_BAR_ENABLED = False
+        sys.modules.setdefault('latent_preview', types.ModuleType('latent_preview'))
+        setattr(latent_preview, 'prepare_callback', lambda model, steps: None)
+
+        requested = []
+        sentinel = lambda *args, **kwargs: None
+
+        def get_attention_function(name, default=None):
+            requested.append(name)
+            if name == "comfy_kitchen_int8":
+                return sentinel
+            if name == "pytorch":
+                return lambda *args, **kwargs: None
+            return default
+
+        monkeypatch.setattr(
+            sampler_module.comfy.ldm.modules.attention,
+            'get_attention_function',
+            get_attention_function,
+        )
+
+        captured = {}
+        _install_comfy_sample_mocks(monkeypatch, captured)
+        model = self._make_model()
+        latent = {"samples": torch.randn(1, 4, 16, 16)}
+
+        if node_cls.__name__ == "ROCmKSampler":
+            node_cls().sample(
+                model=model, seed=0, steps=4, cfg=1.0,
+                sampler_name='euler', scheduler='simple',
+                positive=sample_conditioning, negative=sample_conditioning,
+                latent_image=latent, denoise=1.0,
+                attention_backend=attention_backend,
+            )
+        else:
+            node_cls().sample(
+                model=model, add_noise="enable", noise_seed=0, steps=4, cfg=1.0,
+                sampler_name='euler', scheduler='simple',
+                positive=sample_conditioning, negative=sample_conditioning,
+                latent_image=latent, start_at_step=0, end_at_step=10000,
+                return_with_leftover_noise="disable", denoise=1.0,
+                attention_backend=attention_backend,
+            )
+        return model, captured['model'], requested
+
+    @pytest.mark.parametrize("node_name", ["ROCmKSampler", "ROCmKSamplerAdvanced"])
+    def test_backend_override_is_scoped_to_clone(self, monkeypatch, sample_conditioning, node_name):
+        from rocm_nodes.core import sampler as sampler_module
+        node_cls = getattr(sampler_module, node_name)
+
+        original, sampled, requested = self._run(
+            monkeypatch, sample_conditioning, node_cls, "comfy_kitchen_int8"
+        )
+
+        assert requested == ["comfy_kitchen_int8"]
+        assert sampled is not original
+        assert "optimized_attention_override" in sampled.model_options["transformer_options"]
+        assert sampled.model_options["transformer_options"]["existing"] == 1
+        assert "optimized_attention_override" not in original.model_options["transformer_options"]
+
+    @pytest.mark.parametrize("node_name", ["ROCmKSampler", "ROCmKSamplerAdvanced"])
+    def test_auto_leaves_model_untouched(self, monkeypatch, sample_conditioning, node_name):
+        from rocm_nodes.core import sampler as sampler_module
+        node_cls = getattr(sampler_module, node_name)
+
+        original, sampled, requested = self._run(
+            monkeypatch, sample_conditioning, node_cls, "auto"
+        )
+
+        assert requested == []
+        assert sampled is original
+        assert "optimized_attention_override" not in original.model_options["transformer_options"]

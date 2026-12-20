@@ -169,6 +169,8 @@ class VedaPatch:
         # steps without the model); only a run that never reached Veda at
         # all is a wiring problem.
         self.ever_ran = False
+        # Auto mode: packed-token budget below which core Sol-Attn runs.
+        self.hybrid_below = None
 
     @property
     def calls(self) -> collections.Counter:
@@ -386,14 +388,20 @@ class VedaPatch:
         if not sparse and not full:
             return None
         backend = engines[0].backend.display if engines else 'full attention'
-        headline = ('Veda done' if sparse and not run.failed
-                    else 'Veda done, fell back to full attention')
-        lines = [f'{headline} · {backend}']
+        core_only = bool(self.hybrid_below and not sparse)
+        if core_only:
+            headline = (f'Auto: core Sol-Attn handled the sparse layers '
+                        f'(below {self.hybrid_below} tokens)')
+        elif sparse and not run.failed:
+            headline = 'Veda done'
+        else:
+            headline = 'Veda done, fell back to full attention'
+        lines = [headline if core_only else f'{headline} · {backend}']
         if run.video:
             lines.append(f'Video: {run.video}')
         work = [e.stats.compute_fraction() for e in engines]
         work = [w for w in work if w is not None]
-        if work:
+        if work and not (self.hybrid_below and not sparse):
             share = sum(work) / len(work)
             if full:  # dense calls do all of their work
                 share = (share * sparse + full) / (sparse + full)

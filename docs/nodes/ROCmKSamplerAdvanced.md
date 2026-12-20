@@ -6,7 +6,7 @@ Source: `rocm_nodes/core/sampler.py`
 
 ## What it does
 
-The stock KSampler (Advanced) behaviour — step-range control, optional noise, leftover noise — under the ROCm category, plus the same ROCm layer as `ROCmKSampler`: architecture detection, `apply_rocm_backend_settings()`, emergency cleanup for high-memory models, model-type logging, and a step callback with elapsed/remaining/per-step timing. The class docstring describes it as a 1:1 copy of ComfyUI's node with no ROCm-specific change to the sampling math.
+The stock KSampler (Advanced) behaviour — step-range control, optional noise, leftover noise — under the ROCm category, plus the same ROCm layer as `ROCmKSampler`: architecture detection, `apply_rocm_backend_settings()`, optional per-call `attention_backend` override, emergency cleanup for high-memory models, model-type logging, and a step callback with elapsed/remaining/per-step timing. The class docstring describes it as a 1:1 copy of ComfyUI's node with no ROCm-specific change to the sampling math.
 
 ## Inputs
 
@@ -26,7 +26,8 @@ The stock KSampler (Advanced) behaviour — step-range control, optional noise, 
 | `end_at_step` | INT | `10000` | 0 … 10000 | `last_step=`. |
 | `return_with_leftover_noise` | combo | `disable` | `disable`, `enable` | `enable` → `force_full_denoise=False`. |
 | `optimize_for_video` | BOOLEAN | `False` | optional | With a 5D latent (`shape[2] > 1`) suppresses latent previews and labels the log `Video`. |
-| `compatibility_mode` | BOOLEAN | `False` | optional | Skips all ROCm backend tuning and cleanup. |
+| `compatibility_mode` | BOOLEAN | `False` | optional | Skips all ROCm backend tuning and cleanup. Does not affect `attention_backend`. |
+| `attention_backend` | combo | `auto` | optional: `auto`, `pytorch`, `comfy_kitchen_int8`, `flash` | Dense attention implementation for this sampling call, applied on a cloned `ModelPatcher` so the shared model stays untouched. Unavailable backends warn and fall back to PyTorch attention. |
 
 `sample()` also accepts a `denoise` keyword defaulting to `1.0`, but it is not exposed in `INPUT_TYPES` (same as stock).
 
@@ -41,6 +42,7 @@ The stock KSampler (Advanced) behaviour — step-range control, optional noise, 
 ## gfx1151 notes
 
 - Same `apply_rocm_backend_settings()` behaviour as `ROCmKSampler`: fp16 accumulation only re-enabled on gfx1151 at ROCm ≥ 7.14; hipBLASLt advisory; TF32 left at the ROCm default.
+- Same `attention_backend` options as `ROCmKSampler`: `comfy_kitchen_int8` wins on long self-attention on gfx1151, `auto` (PyTorch/AOTriton) on short cross-attention.
 - High-memory models get `emergency_memory_cleanup()` before and `gentle_memory_cleanup()` after sampling.
 - `comfy.sample.sample()` is called with `disable_pbar=False` regardless of `optimize_for_video`, so the enhanced callback always runs; the video flag only controls preview generation.
 - Progress prints at every step; UI bar updates are throttled to 0.3 s.

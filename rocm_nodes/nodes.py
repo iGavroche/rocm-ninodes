@@ -39,6 +39,9 @@ from .core.monitors import (
     ROCmFluxBenchmark,
     ROCmMemoryOptimizer,
 )
+from .core.h3_ref_canvas import ROCmH3RefCanvas
+from .core.h3_vae_tune import ROCmH3VAEDecodeTune
+from .core.h3_sparse_attention import ROCmH3SparseAttention
 from .core.textgen_ltx2 import ROCmTextGenerateLTX2Prompt
 from .core.llm_chat import ROCmLLMChat
 try:
@@ -99,6 +102,9 @@ NODE_CLASS_MAPPINGS = {
     "ROCmLoRALoader": ROCmLoRALoader,
     "ROCmTextGenerateLTX2Prompt": ROCmTextGenerateLTX2Prompt,
     "ROCmLLMChat": ROCmLLMChat,
+    "ROCmH3RefCanvas": ROCmH3RefCanvas,
+    "ROCmH3VAEDecodeTune": ROCmH3VAEDecodeTune,
+    "ROCmH3SparseAttention": ROCmH3SparseAttention,
     **({"ROCmH3EasyCache": ROCmH3EasyCache} if _HAS_H3_EASYCACHE else {}),
     **({"ROCmSeedVoiceConversion": ROCmSeedVoiceConversion} if _HAS_SEEDVC else {}),
 
@@ -124,6 +130,9 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "ROCmLoRALoader": "ROCm LoRA Loader",
     "ROCmTextGenerateLTX2Prompt": "ROCm Text Generate LTX2 Prompt",
     "ROCmLLMChat": "ROCm LLM Chat",
+    "ROCmH3RefCanvas": "ROCm H3 Reference Canvas",
+    "ROCmH3VAEDecodeTune": "ROCm H3 VAE Decode (tile tune)",
+    "ROCmH3SparseAttention": "ROCm H3 Sparse Attention",
     **({"ROCmH3EasyCache": "ROCm H3 EasyCache"} if _HAS_H3_EASYCACHE else {}),
     **({"ROCmSeedVoiceConversion": "ROCm Seed Voice Conversion"} if _HAS_SEEDVC else {}),
 }
